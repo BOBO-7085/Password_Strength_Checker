@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Password Strength Checker</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 1.25rem;
+      box-sizing: border-box;
+    }
+
+    main {
+      width: min(100%, 34rem);
+      padding: 2rem;
+      background: white;
+      border: 1px solid #dce3ee;
+      border-radius: 1rem;
+      box-shadow: 0 1rem 2.5rem #17203312;
+      box-sizing: border-box;
+    }
+
+    h1 { margin-top: 0; }
+    p { color: #526078; line-height: 1.5; }
+    label { display: block; margin: 1.25rem 0 0.4rem; font-weight: 650; }
+
+    input[type="password"], input[type="text"] {
+      width: 100%;
+      padding: 0.8rem;
+      border: 1px solid #aeb9ca;
+      border-radius: 0.5rem;
+      font: inherit;
+      box-sizing: border-box;
+    }
+
+    .reveal { display: flex; align-items: center; gap: 0.5rem; font-weight: 400; }
+    button {
+      margin-top: 1rem;
+      padding: 0.75rem 1rem;
+      border: 0;
+      border-radius: 0.5rem;
+      color: white;
+      background: #2457c5;
+      font: inherit;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    button:focus-visible, input:focus-visible { outline: 3px solid #7da5ff; outline-offset: 2px; }
+    #result { margin-top: 1.5rem; }
+    #result[hidden] { display: none; }
+    #category { font-size: 1.25rem; font-weight: 750; }
+    #feedback { padding-left: 1.25rem; line-height: 1.7; }
+    .error { color: #a12020; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Password Strength Checker</h1>
+    <p>Check length and character variety. Your password is sent only to this local server and is not stored.</p>
+    <form id="checker">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" required>
+      <label class="reveal"><input id="reveal" type="checkbox"> Show password</label>
+      <button type="submit">Check strength</button>
+    </form>
+    <section id="result" aria-live="polite" hidden>
+      <p id="category"></p>
+      <h2>Feedback</h2>
+      <ul id="feedback"></ul>
+    </section>
+  </main>
+  <script>
+    const form = document.querySelector("#checker");
+    const passwordInput = document.querySelector("#password");
+    const result = document.querySelector("#result");
+    const category = document.querySelector("#category");
+    const feedback = document.querySelector("#feedback");
+
+    document.querySelector("#reveal").addEventListener("change", (event) => {
+      passwordInput.type = event.target.checked ? "text" : "password";
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      category.textContent = "Checking...";
+      feedback.replaceChildren();
+      result.hidden = false;
+
+      try {
+        const response = await fetch("/api/check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({ password: passwordInput.value })
+        });
+        if (!response.ok) {
+          throw new Error(`The checker returned an error (${response.status}).`);
+        }
+
+        const assessment = await response.json();
+        category.classList.remove("error");
+        category.textContent = `Strength: ${assessment.category} (${assessment.score}/6)`;
+        for (const item of assessment.feedback) {
+          const entry = document.createElement("li");
+          entry.textContent = item;
+          feedback.append(entry);
+        }
+      } catch (error) {
+        category.classList.add("error");
+        category.textContent = error.message || "Unable to check password.";
+      }
+    });
+  </script>
+</body>
+</html>
